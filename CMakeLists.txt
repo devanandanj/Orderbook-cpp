@@ -82,7 +82,7 @@ add_test(NAME stress COMMAND Orderbook-cpp stress_test.mold ${CMAKE_BINARY_DIR}/
 set_tests_properties(stress PROPERTIES
     FIXTURES_REQUIRED stress_feed
     FIXTURES_SETUP stress_trace
-    PASS_REGULAR_EXPRESSION "Processed 63 messages successfully.[\r\n]+Packets: 6 [(]1 heartbeats[)], sequence gaps: 0; applied 55, skipped 8[\r\n]+Symbol: STRESS   [(]locate 1[)][\r\n]+Base price: 1000000[\r\n]+Final BBO: bid=999000 x 25 [(]1 orders[)] ask=1002000 x 8 [(]1 orders[)][\r\n]+Counters: dropped=3 price_rejected=4 unknown_order_ref=5")
+    PASS_REGULAR_EXPRESSION "Processed 63 messages successfully.[\r\n]+Packets: 6 [(]1 heartbeats, 0 retransmitted[)], sequence gaps: 0; applied 55, skipped 8[\r\n]+Symbol: STRESS   [(]locate 1[)][\r\n]+Base price: 1000000[\r\n]+Final BBO: bid=999000 x 25 [(]1 orders[)] ask=1002000 x 8 [(]1 orders[)][\r\n]+Counters: dropped=3 price_rejected=4 unknown_order_ref=5")
 
 # Same feed with one packet's sequence number skipped ahead.
 add_test(NAME stress_gap COMMAND Orderbook-cpp stress_gap.mold ${CMAKE_BINARY_DIR}/snapshot_gap.bin
@@ -91,6 +91,14 @@ add_test(NAME stress_gap COMMAND Orderbook-cpp stress_gap.mold ${CMAKE_BINARY_DI
 set_tests_properties(stress_gap PROPERTIES
     FIXTURES_REQUIRED stress_feed
     PASS_REGULAR_EXPRESSION "sequence gaps: 1; applied 55")
+
+# Same feed with one packet sent twice: the copy is skipped, not applied.
+add_test(NAME stress_retrans COMMAND Orderbook-cpp stress_retrans.mold ${CMAKE_BINARY_DIR}/snapshot_retrans.bin
+                                     --base-price 1000000 --symbol STRESS
+                                     --trace retrans_trace.txt --state retrans_state.txt)
+set_tests_properties(stress_retrans PROPERTIES
+    FIXTURES_REQUIRED stress_feed
+    PASS_REGULAR_EXPRESSION "1 retransmitted[)], sequence gaps: 0; applied 55, skipped 8.*Final BBO: bid=999000 x 25 [(]1 orders[)] ask=1002000 x 8 [(]1 orders[)]")
 
 # Without --symbol, OTHER's orders get in: proves the filter is what keeps
 # them out, and that the model warns about it.

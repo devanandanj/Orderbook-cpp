@@ -74,3 +74,26 @@ std::optional<MoldPacket> next_moldudp64_packet(const uint8_t* buf, const size_t
 	packet.length = static_cast<size_t>(last.data + last.length - buf);
 	return packet;
 }
+
+bool MoldSequencer::Begin(const uint64_t sequence, const uint16_t count) {
+	pending_ = false;
+	if (count == MOLDUDP64_END_OF_SESSION) return false;
+	if (have_expected_ && sequence < expected_)
+	{
+		retransmissions_++;
+		return false;
+	}
+	if (have_expected_ && sequence > expected_) gaps_++;
+	next_ = sequence + count;
+	pending_ = true;
+	return true;
+}
+
+void MoldSequencer::End(const bool bad) {
+	if (pending_ && !bad)
+	{
+		expected_ = next_;
+		have_expected_ = true;
+	}
+	pending_ = false;
+}

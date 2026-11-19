@@ -373,3 +373,4 @@ snapshot.bin
 *.mold
 /docs/redesign-plan.md
 sample/
+docs/

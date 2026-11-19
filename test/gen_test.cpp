@@ -11,7 +11,8 @@
    continuous sequence numbers from 1, a heartbeat after the second packet,
    and an end-of-session packet last. Also writes stress_gap.mold, the same
    feed with one packet's sequence number skipped ahead -- the model must
-   flag mold_gap_seen from there on.
+   flag mold_gap_seen from there on -- and stress_retrans.mold, with one
+   packet sent twice -- the copy must change nothing.
 
    Messages the book must SKIP, mixed in (8 of them):
      S  system event 'O' first and 'C' last            (locate 0)
@@ -243,9 +244,10 @@ constexpr std::size_t PACKET_MSGS = 16;
    Packets of at most PACKET_MSGS messages back to back, sequence numbers
    from 1, a heartbeat after the second packet, end-of-session last.
    gap_after: skip the sequence number ahead by one at that packet (0 = no
-   gap).
+   gap). repeat: send that packet a second time right after it (0 = none).
 */
-static Bytes build_mold_stream(const std::vector<Bytes>& messages, std::size_t gap_after) {
+static Bytes build_mold_stream(const std::vector<Bytes>& messages, std::size_t gap_after,
+                               std::size_t repeat = 0) {
 	Bytes buf;
 	uint64_t seq = 1;
 	std::size_t packet = 0;
@@ -253,10 +255,15 @@ static Bytes build_mold_stream(const std::vector<Bytes>& messages, std::size_t g
 		const std::size_t n = std::min(PACKET_MSGS, messages.size() - i);
 		assert(n <= 0xFFFE);   // 0xFFFF is end-of-session
 		if (gap_after && packet == gap_after) seq++;
+		const std::size_t start = buf.size();
 		write_mold_header(buf, seq, uint16_t(n));
 		for (std::size_t k = i; k < i + n; k++) {
 			write_u16_be(buf, uint16_t(messages[k].size()));
 			buf.insert(buf.end(), messages[k].begin(), messages[k].end());
+		}
+		if (repeat && packet == repeat) {
+			const Bytes copy(buf.begin() + std::ptrdiff_t(start), buf.end());
+			buf.insert(buf.end(), copy.begin(), copy.end());
 		}
 		seq += n;
 		if (packet == 1) write_mold_header(buf, seq, 0x0000);   // heartbeat
@@ -349,11 +356,13 @@ int main() {
 
 	const Bytes feed = build_mold_stream(m, 0);
 	const Bytes gapped = build_mold_stream(m, /*gap_after=*/2);
-	if (!write_file("stress_test.mold", feed) || !write_file("stress_gap.mold", gapped))
+	const Bytes repeated = build_mold_stream(m, 0, /*repeat=*/2);
+	if (!write_file("stress_test.mold", feed) || !write_file("stress_gap.mold", gapped) ||
+	    !write_file("stress_retrans.mold", repeated))
 		return 1;
 
 	std::cout << "Wrote " << m.size() << " messages (" << feed.size()
-		<< " bytes) to stress_test.mold and stress_gap.mold" << std::endl;
+		<< " bytes) to stress_test.mold, stress_gap.mold and stress_retrans.mold" << std::endl;
 	std::cout << "Expected: 55 applied, 8 skipped; bid 999000 x 25 (1), ask 1002000 x 8 (1); "
 		"dropped=3 price_rejected=4 unknown_order_ref=5" << std::endl;
 	return 0;

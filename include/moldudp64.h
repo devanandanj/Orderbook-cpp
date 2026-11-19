@@ -113,3 +113,33 @@ struct MoldPacket
    mean.
 */
 std::optional<MoldPacket> next_moldudp64_packet(const uint8_t* buf, size_t buf_len);
+
+/* MoldSequencer
+   The spec's sequence rules (hardware-orderbook spec/moldudp64.yaml), shared
+   with the RTL and its testbenches. Call Begin with each packet's header,
+   then End once the packet is over.
+   - End-of-session is ignored: no gap check, nothing applied.
+   - A sequence below the expected one is a retransmission: its messages
+     are not applied and the expected sequence does not move. A packet that
+     starts below it but runs past it is dropped whole, as the RTL does.
+   - A sequence above the expected one is a gap; gap_seen() stays set.
+   - End(true) marks a packet that failed its FCS: it was already applied
+     (the RTL cannot take it back) but it does not advance the sequence.
+*/
+class MoldSequencer
+{
+public:
+	bool Begin(uint64_t sequence, uint16_t count);   // true: apply its messages
+	void End(bool bad = false);
+	bool gap_seen() const { return gaps_ != 0; }
+	uint64_t gaps() const { return gaps_; }
+	uint64_t retransmissions() const { return retransmissions_; }
+
+private:
+	bool have_expected_ = false;
+	bool pending_ = false;
+	uint64_t expected_ = 0;
+	uint64_t next_ = 0;
+	uint64_t gaps_ = 0;
+	uint64_t retransmissions_ = 0;
+};

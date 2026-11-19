@@ -21,7 +21,7 @@ This is a golden model — a software reference for logic that is eventually mea
 
 | File | Purpose |
 |---|---|
-| `src/main.cpp` | Reads a file of back-to-back MoldUDP64 packets (sequence-gap checked), skips non-book types and other symbols, and per book message: parse → apply → trace → snapshot packet |
+| `src/main.cpp` | Reads a file of back-to-back MoldUDP64 packets (sequence-checked by `MoldSequencer`: gaps flagged, retransmissions skipped), skips non-book types and other symbols, and per book message: parse → apply → trace → snapshot packet |
 | `src/itchparser.cpp` | ITCH 5.0 message parsers (A, F, E, C, X, D, U) |
 | `src/moldudp64.cpp` | MoldUDP64 packet de-framing |
 | `src/command.cpp` | ITCH message → normalised `Command`; `Command` → book operation, status bits and trace reason |

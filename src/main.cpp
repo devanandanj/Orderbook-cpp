@@ -27,10 +27,12 @@
    value from a register, so a run is only comparable to an RTL run with
    the same base.
 
-   MoldUDP64: a packet whose sequence number is not the one expected (the
-   previous packet's plus its message count) sets mold_gap_seen, sticky,
-   in every later snapshot. Heartbeats carry the next expected sequence
-   and are checked the same way; end-of-session stops the run.
+   MoldUDP64, by the spec's rules (MoldSequencer): a packet whose sequence
+   number is above the one expected (the previous packet's plus its message
+   count) sets mold_gap_seen, sticky, in every later snapshot. One below it
+   is a retransmission: skipped whole, its messages still counted in
+   msg_index. Heartbeats carry the next expected sequence and are checked
+   the same way; end-of-session packets are ignored.
 
    Outputs (default location: the repo root; --trace / --state move them):
    - snapshot.bin: one SNAP_PACKET_LEN BBO packet per applied message,
@@ -239,12 +241,11 @@ int main(int argc, char** argv) {
 
 	uint32_t snap_seq = 0;
 	uint64_t unknown_order_refs = 0;
-	uint64_t packets = 0, heartbeats = 0, gaps = 0, skipped = 0, applied = 0;
+	uint64_t packets = 0, heartbeats = 0, skipped = 0, applied = 0;
 	uint32_t locates = 0;
 	size_t msg_index = 0;
-	bool first_packet = true, malformed = false;
-	uint64_t expected_seq = 0;
-	uint8_t sticky_status = 0;   // mold_gap_seen, once set
+	bool malformed = false;
+	MoldSequencer sequencer;
 	LatencyStats parse_stats;
 	LatencyStats apply_stats;
 	// Prevent a vector resize inside a timing window -- a mid-loop
@@ -263,20 +264,20 @@ int main(int argc, char** argv) {
 	const bool ok = ForEachPacket(buf, [&](const MoldPacket& packet) {
 		if (malformed) return;
 		packets++;
+		const bool take = sequencer.Begin(packet.sequence, packet.count);
+		sequencer.End();
+		const uint8_t sticky_status = sequencer.gap_seen() ? 1u << SNAP_STATUS_MOLD_GAP_SEEN : 0;
 		if (packet.count == MOLDUDP64_END_OF_SESSION) return;
-		if (!first_packet && packet.sequence != expected_seq)
-		{
-			gaps++;
-			sticky_status |= 1u << SNAP_STATUS_MOLD_GAP_SEEN;
-		}
-		first_packet = false;
 		if (packet.count == MOLDUDP64_HEARTBEAT)
 		{
 			heartbeats++;
-			expected_seq = packet.sequence;
 			return;
 		}
-		expected_seq = packet.sequence + packet.count;
+		if (!take)
+		{
+			msg_index += packet.messages.size();   // the RTL counts them too
+			return;
+		}
 
 		for (const auto& [data, length] : packet.messages)
 		{
@@ -349,7 +350,8 @@ int main(int argc, char** argv) {
 
 	const Bbo bbo = GetBbo(book);
 	std::cout << "Processed " << msg_index << " messages successfully." << std::endl;
-	std::cout << "Packets: " << packets << " (" << heartbeats << " heartbeats), sequence gaps: " << gaps
+	std::cout << "Packets: " << packets << " (" << heartbeats << " heartbeats, "
+		<< sequencer.retransmissions() << " retransmitted), sequence gaps: " << sequencer.gaps()
 		<< "; applied " << applied << ", skipped " << skipped << std::endl;
 	if (selector.bySymbol)
 		std::cout << "Symbol: " << std::string(selector.symbol, 8) << " (locate " << selector.locate << ")" << std::endl;

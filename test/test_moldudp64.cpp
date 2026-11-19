@@ -158,6 +158,34 @@ static void test_packet_stream() {
     printf("next_moldudp64_packet (stream): PASS\n");
 }
 
+static void test_sequencer() {
+    MoldSequencer s;
+    assert(s.Begin(100, 3) && !s.gap_seen());          /* first packet: any sequence */
+    s.End();
+    assert(s.Begin(103, MOLDUDP64_HEARTBEAT));         /* heartbeat carries the next sequence */
+    s.End();
+    assert(!s.Begin(101, 2));                          /* retransmission: not applied */
+    s.End();
+    assert(!s.Begin(102, 4));                          /* overlaps the expected one: dropped whole */
+    s.End();
+    assert(s.Begin(103, 2) && !s.gap_seen());          /* expected did not move */
+    s.End();
+    assert(!s.Begin(104, MOLDUDP64_HEARTBEAT));        /* stale heartbeat */
+    s.End();
+    assert(s.retransmissions() == 3 && s.gaps() == 0);
+    assert(s.Begin(108, 1) && s.gaps() == 1);          /* 105..107 lost */
+    s.End();
+    assert(s.Begin(109, 2));                           /* failed its FCS */
+    s.End(true);
+    assert(s.Begin(109, 2) && s.gaps() == 1);          /* its resend is not a retransmission */
+    s.End();
+    assert(!s.Begin(500, MOLDUDP64_END_OF_SESSION));   /* ignored, no gap check */
+    s.End();
+    assert(s.Begin(111, 1) && s.gaps() == 1 && s.gap_seen());
+    s.End();
+    printf("MoldSequencer: PASS\n");
+}
+
 int main() {
     test_deframe_two_messages();
     test_deframe_zero_extra_messages();
@@ -166,6 +194,7 @@ int main() {
     test_deframe_truncated_header();
     test_deframe_truncated_message_block();
     test_packet_stream();
+    test_sequencer();
 
     printf("\nAll moldudp64 tests PASSED\n");
     return 0;
