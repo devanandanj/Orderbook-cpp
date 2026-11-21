@@ -172,13 +172,15 @@ static void test_sequencer() {
     s.End();
     assert(!s.Begin(104, MOLDUDP64_HEARTBEAT));        /* stale heartbeat */
     s.End();
-    assert(s.retransmissions() == 3 && s.gaps() == 0);
+    assert(s.retransmissions() == 3 && s.gaps() == 0 && !s.tainted());
     assert(s.Begin(108, 1) && s.gaps() == 1);          /* 105..107 lost */
     s.End();
-    assert(s.Begin(109, 2));                           /* failed its FCS */
+    assert(s.Begin(109, 2) && !s.tainted());           /* failed its FCS */
     s.End(true);
-    assert(s.Begin(109, 2) && s.gaps() == 1);          /* its resend is not a retransmission */
+    assert(!s.Begin(109, 2) && s.tainted());           /* its resend is a retransmission */
     s.End();
+    assert(!s.Begin(110, 1));                          /* a bad stale packet taints nothing more */
+    s.End(true);
     assert(!s.Begin(500, MOLDUDP64_END_OF_SESSION));   /* ignored, no gap check */
     s.End();
     assert(s.Begin(111, 1) && s.gaps() == 1 && s.gap_seen());

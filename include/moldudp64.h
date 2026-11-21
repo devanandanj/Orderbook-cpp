@@ -123,8 +123,11 @@ std::optional<MoldPacket> next_moldudp64_packet(const uint8_t* buf, size_t buf_l
      are not applied and the expected sequence does not move. A packet that
      starts below it but runs past it is dropped whole, as the RTL does.
    - A sequence above the expected one is a gap; gap_seen() stays set.
-   - End(true) marks a packet that failed its FCS: it was already applied
-     (the RTL cannot take it back) but it does not advance the sequence.
+   - End(true) marks a packet that failed its FCS. It was already applied
+     (the RTL forwards cut-through and cannot take it back), so it still
+     advances the sequence: a resend is a retransmission, not applied
+     twice. tainted() stays set from then on: the book may hold its
+     corrupted messages.
 */
 class MoldSequencer
 {
@@ -132,12 +135,14 @@ public:
 	bool Begin(uint64_t sequence, uint16_t count);   // true: apply its messages
 	void End(bool bad = false);
 	bool gap_seen() const { return gaps_ != 0; }
+	bool tainted() const { return tainted_; }
 	uint64_t gaps() const { return gaps_; }
 	uint64_t retransmissions() const { return retransmissions_; }
 
 private:
 	bool have_expected_ = false;
 	bool pending_ = false;
+	bool tainted_ = false;
 	uint64_t expected_ = 0;
 	uint64_t next_ = 0;
 	uint64_t gaps_ = 0;

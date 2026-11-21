@@ -30,6 +30,7 @@ constexpr uint8_t SNAP_STATUS_ORDER_DROPPED = 0;
 constexpr uint8_t SNAP_STATUS_PRICE_REJECTED = 1;
 constexpr uint8_t SNAP_STATUS_MOLD_GAP_SEEN = 2;
 constexpr uint8_t SNAP_STATUS_UNKNOWN_ORDER_REF = 3;
+constexpr uint8_t SNAP_STATUS_BOOK_TAINTED = 4;
 
 /* EncodeSnapshotPacket
    Fills `out` (SNAP_PACKET_LEN bytes) with the BBO packet for the message

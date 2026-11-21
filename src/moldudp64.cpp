@@ -90,10 +90,11 @@ bool MoldSequencer::Begin(const uint64_t sequence, const uint16_t count) {
 }
 
 void MoldSequencer::End(const bool bad) {
-	if (pending_ && !bad)
+	if (pending_)
 	{
 		expected_ = next_;
 		have_expected_ = true;
+		tainted_ = tainted_ || bad;
 	}
 	pending_ = false;
 }
