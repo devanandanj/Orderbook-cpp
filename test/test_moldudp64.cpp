@@ -185,6 +185,16 @@ static void test_sequencer() {
     s.End();
     assert(s.Begin(111, 1) && s.gaps() == 1 && s.gap_seen());
     s.End();
+    assert(s.Begin(900, 1) && s.gaps() == 2);          /* bad, seq possibly corrupted */
+    s.End(true);
+    assert(s.Begin(112, 1) && s.gaps() == 2);          /* expected did not jump to 901 */
+    s.End();
+
+    MoldSequencer first;
+    assert(first.Begin(50, 2));                        /* bad first packet: nothing to trust */
+    first.End(true);
+    assert(first.Begin(50, 2) && first.tainted() && first.gaps() == 0);
+    first.End();
     printf("MoldSequencer: PASS\n");
 }
 

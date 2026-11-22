@@ -84,17 +84,22 @@ bool MoldSequencer::Begin(const uint64_t sequence, const uint16_t count) {
 		return false;
 	}
 	if (have_expected_ && sequence > expected_) gaps_++;
+	sequence_ = sequence;
 	next_ = sequence + count;
 	pending_ = true;
 	return true;
 }
 
 void MoldSequencer::End(const bool bad) {
-	if (pending_)
+	if (pending_ && !bad)
 	{
 		expected_ = next_;
 		have_expected_ = true;
-		tainted_ = tainted_ || bad;
+	}
+	else if (pending_)
+	{
+		tainted_ = true;
+		if (have_expected_ && sequence_ == expected_) expected_ = next_;
 	}
 	pending_ = false;
 }
