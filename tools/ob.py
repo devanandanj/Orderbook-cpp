@@ -135,7 +135,7 @@ def cmd_symbols(a) -> None:
                 names[msg[1] << 8 | msg[2]] = msg[11:19].decode().strip()
     print(f"\n{len(counts):,} symbols with book messages; busiest {a.top}:\n")
     for loc, c in counts.most_common(a.top):
-        print(f"  {names.get(loc, '?'):8} {c:>10,} book messages")
+        print(f"  {names.get(loc, '?'):8} locate {loc:>5} {c:>10,} book messages")
 
 
 def cmd_test(_a) -> None:
